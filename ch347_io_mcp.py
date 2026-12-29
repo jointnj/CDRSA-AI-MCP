@@ -39,6 +39,7 @@ lock = Lock()
 uart1_lock = Lock()
 ports = {}
 authorized_serial = None
+binding = None
 timers = {}
 Channel = Literal["uart0", "uart1"]
 Output = Literal["drive_power", "rom_short", "both"]
@@ -62,6 +63,10 @@ def require_control_device():
 def use_port(channel, *, uart_transfer=False):
     if channel == "uart0" and uart_transfer and timers:
         raise RuntimeError("finish the timed bench hold before transferring UART data")
+    if binding is not None:
+        from fixture import detect
+        if binding not in detect(detected_boards()):
+            raise PermissionError("CH347F pairing changed. Reconnect the registered device.")
     port = ports[channel]
     if not port.is_open:
         port.open()
@@ -199,8 +204,21 @@ def uart_send(channel: Channel, data_hex: str, response_ms: int = 500) -> dict:
         return {"bytes_written": written, "received": capture(port, response_ms, 4096)}
 
 
-def main():
-    global authorized_serial
+async def desktop_stdio():
+    # Use one wrapper per Windows stdio handle. A second TextIOWrapper can
+    # close stdout before the frozen Python launcher performs its final flush.
+    import sys
+    import anyio
+    from mcp.server.stdio import stdio_server
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdout.reconfigure(encoding="utf-8")
+    async with stdio_server(anyio.wrap_file(sys.stdin), anyio.wrap_file(sys.stdout)) as streams:
+        server = mcp._mcp_server
+        await server.run(*streams, server.create_initialization_options())
+
+
+def main(bound=None):
+    global authorized_serial, binding
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, type=str.upper)
     parser.add_argument("--uart1", type=str.upper)
@@ -224,7 +242,14 @@ def main():
         parser.error("cannot identify UART1 on the same CH347F; check USB enumeration and --uart1")
 
     try:
-        allowed = json.loads(args.allowlist.read_text(encoding="utf-8-sig"))
+        if bound is None:
+            allowed = json.loads(args.allowlist.read_text(encoding="utf-8-sig"))
+        else:
+            from fixture import detect
+            binding, control = bound
+            if binding not in detect(detected) or primary.serial_number != binding.serial:
+                parser.error("CH347F binding changed")
+            allowed = [binding.serial] if control else []
         if not isinstance(allowed, list) or any(
                 not isinstance(value, str) or not value.strip() for value in allowed):
             raise ValueError("expected a JSON array of nonempty USB serial numbers")
@@ -246,7 +271,11 @@ def main():
         port.dtr = False
         ports[channel] = port
     try:
-        mcp.run(transport="stdio")
+        if bound is None:
+            mcp.run(transport="stdio")
+        else:
+            import anyio
+            anyio.run(desktop_stdio)
     finally:
         with lock, uart1_lock:
             for timer in timers.values():

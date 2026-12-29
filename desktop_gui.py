@@ -1,0 +1,202 @@
+"""CDRSA-AI Windows setup. GUI discovery and configuration never open UART."""
+import ctypes
+import os
+from pathlib import Path
+import sys
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+from serial.tools.list_ports import comports
+from desktop_setup import VERSION, clients, snapshot, plan, deployment, apply, Client
+from fixture import detect
+
+NAVY, TEAL, BG, MUTED = "#102640", "#007969", "#f1f5f9", "#52677d"
+ROOT = Path(__file__).resolve().parent
+PAYLOAD = (ROOT if getattr(sys, "frozen", False) else ROOT / "dist") / "CDRSA-AI.exe"
+
+
+def label(parent, text, size=10, color=NAVY, bold=False, **kw):
+    return tk.Label(parent, text=text, bg=parent["bg"], fg=color,
+                    font=("Microsoft YaHei UI", size, "bold" if bold else "normal"), **kw)
+
+
+def button(parent, text, command, primary=False):
+    return tk.Button(parent, text=text, bg=TEAL if primary else "#e3ebf4",
+                     fg="white" if primary else NAVY, cursor="hand2", relief="flat",
+                     padx=13, pady=5, command=command, font=("Microsoft YaHei UI", 10, "bold"))
+
+
+class Setup:
+    def __init__(self, root):
+        self.root = root
+        self.base = Path(os.environ["LOCALAPPDATA"]) / "CDRSA-AI"
+        self.control = tk.BooleanVar()
+        self.replace = tk.BooleanVar()
+        self.extra = []
+        root.title("CDRSA-AI  ·  MCP 安装助手")
+        root.configure(bg=BG)
+        root.option_add("*Font", "{Microsoft YaHei UI} 10")
+        head = tk.Frame(root, bg=NAVY, padx=22, pady=13)
+        head.pack(fill="x")
+        label(head, "CDRSA-AI   /   MCP 安装助手", 15, "white", True).pack(side="left")
+        label(head, "WINDOWS    ·    " + VERSION, 9, "#78e4cb", True).pack(side="right")
+        bar = tk.Frame(root, bg=BG, padx=18, pady=11)
+        bar.pack(side="bottom", fill="x")
+        button(bar, "安装到所选客户端", self.install, True).pack(side="right")
+        button(bar, "移除配置", lambda: self.install(True)).pack(side="left")
+        button(bar, "查看路径", self.paths).pack(side="left", padx=8)
+        self.count = label(bar, "", color=MUTED)
+        self.count.pack(side="right", padx=15)
+        canvas = tk.Canvas(root, bg=BG, highlightthickness=0)
+        scroll = ttk.Scrollbar(root, command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(fill="both", expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        root.bind("<MouseWheel>", lambda e: canvas.yview_scroll(-int(e.delta / 120), "units"))
+        body = tk.Frame(canvas, bg=BG)
+        window = canvas.create_window(0, 0, window=body, anchor="nw")
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window, width=e.width))
+        body.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        device = tk.Frame(body, bg="white", padx=15, pady=12)
+        device.pack(fill="x", padx=18, pady=(14, 0))
+        row = tk.Frame(device, bg="white")
+        row.pack(fill="x")
+        label(row, "01   控制板", 11, TEAL, True).pack(side="left")
+        button(row, "重新检测", self.scan).pack(side="right")
+        self.combo = ttk.Combobox(row, state="readonly", width=50)
+        self.combo.pack(side="left", fill="x", expand=True, padx=14)
+        self.combo.bind("<<ComboboxSelected>>", lambda e: self.control.set(False))
+        self.check(device, "启用电源和 ROM 短接控制（默认仅 UART）", self.control).pack(anchor="w", pady=(6, 0))
+        section = tk.Frame(body, bg="white", padx=15, pady=10)
+        section.pack(fill="x", padx=18, pady=10)
+        row = tk.Frame(section, bg="white")
+        row.pack(fill="x")
+        self.heading = label(row, "", 11, TEAL, True)
+        self.heading.pack(side="left")
+        button(row, "指定 MCP 文件…", self.custom).pack(side="right")
+        self.options = tk.Frame(section, bg="white")
+        self.options.pack(fill="x", pady=6)
+        self.check(section, "允许备份后替换已有的 CDRSA-AI 同名配置", self.replace).pack(anchor="w")
+        label(body, "豆包仅生成本地连接器文件，需在客户端确认接入。多个客户端请勿同时控制同一板卡。",
+              9, MUTED, wraplength=650, justify="left").pack(anchor="w", padx=21, pady=(0, 4))
+        self.scan()
+        root.update_idletasks()
+        w = max(body.winfo_reqwidth() + 60, head.winfo_reqwidth(), bar.winfo_reqwidth()+80)
+        h = body.winfo_reqheight() + head.winfo_reqheight() + bar.winfo_reqheight() + 8
+        root.geometry(f"{min(w,root.winfo_screenwidth()-40)}x{min(h,root.winfo_screenheight()-100)}")
+        root.minsize(min(w, 590), 400)
+
+    def check(self, parent, text, var, color=NAVY):
+        return tk.Checkbutton(parent, variable=var, text=text, bg="white", fg=color,
+                              activebackground="white", anchor="w", command=self.update)
+
+    def update(self):
+        self.count.config(text=f"已选 {len(self.selected())} 项")
+
+    def selected(self):
+        return [c for c, v in self.rows if v.get()]
+
+    def scan(self):
+        self.control.set(False)
+        self.replace.set(False)
+        self.boards = detect(comports())
+        choices = [f"CH347F    UART0 {b.a}    UART1 {b.b}    ····{b.serial[-4:]}" for b in self.boards]
+        self.combo["values"] = choices
+        if len(choices) == 1:
+            self.combo.current(0)
+        else:
+            self.combo.set("请选择控制板" if choices else "未找到唯一 A/B 配对，请检查驱动与接线")
+        for w in self.options.winfo_children():
+            w.destroy()
+        found = clients(Path.home(), Path(os.environ["APPDATA"]), self.base.parent)
+        self.heading.config(text=f"02   智能体    ·    检测到 {sum(c.found for c in found)} 项")
+        self.rows = []
+        for i, c in enumerate(self.extra + found):
+            var = tk.BooleanVar(value=c in self.extra)
+            self.rows.append((c, var))
+            self.options.columnconfigure(i % 2, weight=1, uniform="pair")
+            self.check(self.options, c.title + ("   ✓ 已检测" if c.found else "   未检测"),
+                       var, NAVY if c.found else MUTED).grid(row=i//2, column=i%2, sticky="ew", pady=1)
+        self.update()
+
+    def custom(self):
+        file = filedialog.askopenfilename(title="选择已有 mcpServers 格式 JSON", filetypes=[("JSON","*.json")])
+        if file:
+            import json
+            try:
+                path = Path(file)
+                if not isinstance(json.loads(path.read_text(encoding="utf-8-sig"))["mcpServers"], dict):
+                    raise ValueError
+            except Exception:
+                messagebox.showerror("无法识别", "只可选择已有 mcpServers 对象的 JSON 配置。")
+                return
+            self.extra = [Client("指定文件 · " + path.name[:18], path, True)]
+            self.scan()
+
+    def paths(self):
+        messagebox.showinfo("所选配置路径", "\n\n".join(f"{c.title}\n{c.path}" for c in self.selected())
+                            or "请先勾选智能体。")
+
+    def install(self, remove=False):
+        try:
+            self.run(remove)
+        except Exception as exc:
+            messagebox.showerror("已停止", str(exc))
+
+    def run(self, remove):
+        targets = self.selected()
+        if not targets:
+            raise ValueError("请先勾选智能体。")
+        files = {}
+        if remove:
+            exe = self.base / VERSION / "placeholder/CDRSA-AI.exe"
+        else:
+            index = self.combo.current()
+            if index < 0 or self.boards[index] not in detect(comports()):
+                raise ValueError("请检查 CH347F 双串口并重新检测。")
+            board = self.boards[index]
+            exe, files = deployment(self.base, board, self.control.get(), PAYLOAD)
+        changes = []
+        for path, content in files.items():
+            prev = snapshot(path)
+            if prev is None:
+                changes.append((path, None, content))
+            elif prev != content:
+                raise ValueError(f"安装副本与预期不符，请检查 {path}")
+        pending = []
+        for client in targets:
+            change = plan(client, exe, remove, self.replace.get())
+            if change:
+                changes.append(change)
+                pending.append(client.title)
+        warning = "仅移除本安装器管理的配置，保留服务文件和备份。" if remove else (
+            f"UART0 {board.a}   UART1 {board.b}   板卡尾号 {board.serial[-4:]}\n" +
+            ("启用真实电源与短接控制" if self.control.get() else "仅 UART 收发"))
+        if changes and not messagebox.askokcancel("确认配置", warning + "\n\n" +
+                "、".join(pending) + "\n\n写入前自动备份。请先结束正在进行的硬件任务，避免客户端重载导致断电。"):
+            return
+        backups = apply(changes)
+        info = f"变更 {len(pending)} 项配置，已备份 {len(backups)} 个文件。\n备份位于配置文件旁。"
+        if not remove:
+            info += "\n请在安全时重新连接客户端，先查看工具列表。"
+            if any(c.mode == "connector" for c in targets):
+                info += ("\n\n豆包尚未注册。若版本支持导入本地 MCP，请选择 Doubao 文件夹的 mcp.json。"
+                         "\n若支持选择本地命令，请选择服务文件夹内的 CDRSA-AI.exe，参数留空。"
+                         "\n仅提供远程 URL 时不可使用。")
+                os.startfile(self.base / "Doubao")
+                os.startfile(exe.parent)
+        messagebox.showinfo("配置完成", info)
+
+
+if __name__ == "__main__":
+    ctypes.windll.user32.SetProcessDPIAware()
+    root = tk.Tk()
+    if "--check" in sys.argv:
+        root.withdraw()
+        app = Setup(root)
+        root.update_idletasks()
+        if not PAYLOAD.is_file() or not app.rows:
+            raise SystemExit(1)
+        root.destroy()
+    else:
+        Setup(root)
+        root.mainloop()

@@ -11,3 +11,6 @@ trae-mcp.json
 *.dd
 configs/
 *.cdrsa-*.bak
+dist/
+build/
+*.spec

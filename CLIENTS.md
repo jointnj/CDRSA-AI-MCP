@@ -4,7 +4,7 @@
 
 ## 1. 安装一次
 
-下载 [v1.1.0 源码 ZIP](https://github.com/jointnj/CDRSA-AI-MCP/archive/refs/tags/v1.1.0.zip)，完整解压到固定的可写目录，安装 Python 3.11 和 CH347F 双串口驱动。在该目录打开 PowerShell。
+下载 [v1.2.0 源码 ZIP](https://github.com/jointnj/CDRSA-AI-MCP/archive/refs/tags/v1.2.0.zip)，完整解压到固定的可写目录，安装 Python 3.11 和 CH347F 双串口驱动。在该目录打开 PowerShell。
 
 ```powershell
 .\install.cmd COM7
