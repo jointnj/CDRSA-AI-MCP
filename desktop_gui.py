@@ -15,6 +15,7 @@ from fixture import detect
 NAVY, TEAL, BG, MUTED = "#102640", "#007969", "#f1f5f9", "#52677d"
 ROOT = Path(__file__).resolve().parent
 PAYLOAD = (ROOT if getattr(sys, "frozen", False) else ROOT / "dist") / "CDRSA-AI.exe"
+QUICK = PAYLOAD.with_name("CDRSA-Check.exe")
 
 
 def label(parent, text, size=10, color=NAVY, bold=False, **kw):
@@ -222,6 +223,7 @@ class Setup:
         if not targets:
             raise ValueError("请先勾选智能体。")
         files = {}
+        paths = {}
         if self.diagnostic.get() and self.control.get():
             raise ValueError("连接自检模式不能启用电源控制。")
         connector = any(c.mode == "connector" for c in targets)
@@ -234,8 +236,11 @@ class Setup:
         if remove:
             exe = self.base / VERSION / "placeholder/CDRSA-AI.exe"
         elif self.diagnostic.get():
-            exe = check_path(self.base, PAYLOAD)
-            files = {exe: PAYLOAD.read_bytes()}
+            for c in targets:
+                payload = QUICK if c.title == "WorkBuddy" else PAYLOAD
+                paths[c.path] = check_path(self.base, payload)
+                if paths[c.path] not in files:
+                    files[paths[c.path]] = payload.read_bytes()
         else:
             index = self.combo.current()
             if index < 0 or self.boards[index] not in detect(comports()):
@@ -251,7 +256,8 @@ class Setup:
                 raise ValueError(f"安装副本与预期不符，请检查 {path}")
         pending = []
         for client in targets:
-            change = plan(client, exe, remove, self.replace.get(), self.diagnostic.get())
+            target_exe = paths[client.path] if paths else exe
+            change = plan(client, target_exe, remove, self.replace.get(), self.diagnostic.get())
             if change:
                 changes.append(change)
                 pending.append(client.title)
@@ -267,6 +273,11 @@ class Setup:
             info += "\n请在安全时重新连接客户端，先查看工具列表。"
             if self.diagnostic.get():
                 info += "\n请让智能体调用 CDRSA-AI-Check 的 cdrsa_health，再通过「调用回执」核对。"
+            if any(c.title == "WorkBuddy" for c in targets):
+                key = "CDRSA-AI-Check" if self.diagnostic.get() else "CDRSA-AI"
+                info += (f"\n\nWorkBuddy 请在「连接器」核对 {key} 的命令与参数，"
+                         "按客户端提示确认信任并启用。更换路径后可能需要重新确认。"
+                         "\n请在新任务中验证，连接成功后仍可能因未受信任而被移除。")
         messagebox.showinfo("配置完成", info)
         if connector:
             self.doubao()
@@ -279,7 +290,7 @@ if __name__ == "__main__":
         root.withdraw()
         app = Setup(root)
         root.update_idletasks()
-        if not PAYLOAD.is_file() or not app.rows:
+        if not PAYLOAD.is_file() or not QUICK.is_file() or not app.rows:
             raise SystemExit(1)
         root.destroy()
     else:
