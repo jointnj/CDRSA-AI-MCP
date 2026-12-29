@@ -2,7 +2,7 @@
 import ctypes
 import json
 import subprocess
-from doubao_link import registered_scheme, chat_link
+from doubao_link import registered_scheme, chat_link, summary
 import os
 from pathlib import Path
 import sys
@@ -83,7 +83,7 @@ class Setup:
         self.options = tk.Frame(section, bg="white")
         self.options.pack(fill="x", pady=6)
         self.check(section, "允许备份后替换已有的 CDRSA-AI 同名配置", self.replace).pack(anchor="w")
-        label(body, "豆包使用本地自检与对话预填，未注册云端 MCP。多个客户端请勿同时控制同一板卡。",
+        label(body, "豆包使用本地自检与摘要分享，未注册云端 MCP。多个客户端请勿同时控制同一板卡。",
               9, MUTED, wraplength=650, justify="left").pack(anchor="w", padx=21, pady=(0, 4))
         self.scan()
         root.update_idletasks()
@@ -179,12 +179,43 @@ class Setup:
         if event["hardware_commands"] != 0 or event["version"] != VERSION:
             raise ValueError("自检结果不符。")
         scheme = registered_scheme()
-        info = "本机自检通过，回执 " + event["receipt"] + "。此结果仅证明本地服务可用。"
-        if not scheme:
-            messagebox.showinfo("未检测到豆包链接协议", info)
-        elif messagebox.askyesno("打开豆包自检对话", info +
-                "\n\n是否把版本、回执和硬件命令数预填到豆包新对话？不会自动发送，也不会注册远程服务。"):
-            os.startfile(chat_link(scheme, event["receipt"]))
+        receipt = event["receipt"]
+        text = summary(receipt)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("豆包 · 本地自检通过")
+        dialog.configure(bg="white", padx=18, pady=18)
+        dialog.transient(self.root)
+        dialog.geometry(f"+{self.root.winfo_rootx()+40}+{self.root.winfo_rooty()+60}")
+        label(dialog, "本地自检通过", 13, TEAL, True).pack(anchor="w")
+        label(dialog, "仅分享以下摘要，请在豆包中自行确认发送。", color=MUTED).pack(anchor="w", pady=6)
+        label(dialog, text, wraplength=430, justify="left").pack(anchor="w", pady=6)
+        work = scheme == "doubaowork"
+        status = label(dialog, "若未预填，可返回这里复制摘要。" if work else
+                       "复制后在豆包输入框按 Ctrl+V，不会自动发送。", color=MUTED)
+        status.pack(anchor="w", pady=6)
+
+        def copy_summary():
+            dialog.clipboard_clear()
+            dialog.clipboard_append(text)
+            status.configure(text="已复制摘要，可粘贴到豆包输入框。")
+
+        def open_chat():
+            try:
+                if not work:
+                    copy_summary()
+                    os.startfile(chat_link("doubao", receipt))
+                    return
+                os.startfile(chat_link(scheme, receipt))
+                status.configure(text="已请求打开豆包。若未预填，可复制摘要。")
+            except OSError:
+                status.configure(text="无法打开豆包，请复制摘要。")
+
+        row = tk.Frame(dialog, bg="white")
+        row.pack(fill="x", pady=(10, 0))
+        button(row, "打开豆包工作并预填" if work else "复制并打开豆包网页版", open_chat, True).pack(side="left")
+        button(row, "复制摘要", copy_summary).pack(side="left", padx=6)
+        button(row, "关闭", dialog.destroy).pack(side="right")
+        dialog.grab_set()
 
     def run(self, remove):
         targets = self.selected()

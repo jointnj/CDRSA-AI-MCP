@@ -10,7 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from desktop_setup import clients, plan, apply
-from doubao_link import chat_link
+from doubao_link import chat_link, summary
 from health_version import VERSION
 
 
@@ -39,18 +39,22 @@ class HealthTest(TestCase):
             asyncio.run(asyncio.wait_for(test(), 30))
 
     def test_link(self):
-        for scheme in ("doubao","doubaowork"):
+        for scheme in ("doubaowork",):
             url = urlsplit(chat_link(scheme, "123456abcdef"))
             self.assertEqual(url.netloc+url.path,"flow/chat/chat_page")
             args = parse_qs(url.query)
             self.assertEqual(set(args),{"input_text","open_new_conversation"})
             message = args["input_text"][0]
+            self.assertEqual(message, summary("123456abcdef"))
             self.assertIn("123456abcdef", message)
             self.assertIn("hardware_commands=0", message)
             self.assertNotIn("PowerShell", message)
             self.assertNotIn("LOCALAPPDATA", message)
         with self.assertRaises(ValueError):
             chat_link("https", "123456abcdef")
+
+    def test_desktop_no_receipt_in_url(self):
+        self.assertEqual(chat_link("doubao", "123456abcdef"), "https://www.doubao.com/chat/")
 
     def test_invalid_receipt(self):
         for value in (None, "", "123456abcdef&auto_send_text=x", "123456abcdef\n"):

@@ -36,7 +36,7 @@
 
 单独勾选豆包，点击安装。安装器部署本机助手，启动一次隔离的 stdio 会话，检查工具列表并调用 cdrsa_health。无需连接板卡或粘贴 JSON。回执显示 CDRSA-local-check，证明本机服务可运行。
 
-检测到已注册的豆包协议后，可以确认打开[新对话并预填摘要](https://open.doubao.com/document/plugin-docs-center/build/mcp-server-development/plugin-development-spec/doubao-deep-link-and-direct-navigation)。只传递版本、随机回执、该次硬件命令数和固定说明。请核对后自行发送，不需要让豆包执行脚本。打开对话、助手自检均不能证明豆包已注册或直接调用 MCP。
+普通豆包请点“复制并打开豆包网页版”，在输入框按 Ctrl+V。网页地址不含回执。也可只复制摘要，在现有客户端粘贴。实测普通桌面版会把对话链接转成无效的 chrome://flow 地址，因此默认走网页。豆包工作版注册 doubaowork 协议后，可尝试[预填新对话](https://open.doubao.com/document/plugin-docs-center/build/mcp-server-development/plugin-development-spec/doubao-deep-link-and-direct-navigation)，此路径尚未实机验证。摘要包含版本、随机回执、硬件命令数和固定说明。发送前请自行核对。助手自检不能证明豆包已注册或直接调用 MCP。
 
 [豆包开放平台插件](https://open.doubao.com/apps-plugin/docs/release/package-and-submit)采用远程服务。本程序不公开串口或电源接口，不创建远程服务，不写入豆包内部配置。退出自检后可手动移除 %LOCALAPPDATA%/CDRSA-AI/Doubao 下的辅助程序。
 
