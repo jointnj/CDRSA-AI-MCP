@@ -34,7 +34,7 @@
 
 ### WorkBuddy 显示已连接但搜索不到工具
 
-在「专家·技能·连接器」中打开「连接器」，检查自定义 MCP 的信任和启用状态。仅自检时核对服务名 CDRSA-AI-Check、当前用户 CDRSA-AI 安装目录下的 check- 开头子目录、程序 CDRSA-AI.exe 和唯一参数 --check-only。确认来源后由本人按客户端提示信任此项，再新建任务。安装器不会修改 WorkBuddy 信任设置。
+WorkBuddy 5.5.3 中依次点击「专家·技能·连接器」→「连接器」→ 右上角「自定义连接器」，打开「MCP 服务管理」。在「我的 MCP」下找到 CDRSA-AI-Check。若显示灰点和「首次连接此 MCP 服务需要您的信任确认」，请先核对配置。仅自检时核对服务名 CDRSA-AI-Check、当前用户 CDRSA-AI 安装目录下的 check- 开头子目录、程序 CDRSA-AI.exe 和唯一参数 --check-only。确认来源后由本人按客户端提示信任此项，再新建任务。安装器不会修改 WorkBuddy 信任设置。
 
 WorkBuddy 的自检入口使用独立轻量程序，只声明 cdrsa_health，不包含串口控制。现有普通服务与自检服务的信任状态分别管理。升级后路径变化时请重新核对。若日志先有 doConnect OK，随后出现 skipping untrusted server 和 serverManager.delete，表示服务已被移出任务，重复发送提示词无法恢复。若仅有超时或登录错误，不应据此推断信任状态。
 
@@ -53,6 +53,10 @@ WorkBuddy 的自检入口使用独立轻量程序，只声明 cdrsa_health，不
 - 配置需使用严格 JSON 或有效 TOML。先在内存规划整批修改，写入前在原文件旁保存 .cdrsa-时间戳.bak，发生异常尝试回滚。备份可能含其他服务的隐私信息。脚本不合并带注释的 JSON 或重复键。
 - 断开任务后勾选客户端并点“移除配置”。仅移除指向本安装器目录的服务项，保留共享程序与备份。恢复旧配置可在客户端退出后对照备份。确认所有客户端均已解绑再手动清理安装目录。
 - 控制输出会真实影响电源与短接。打开串口、退出客户端、USB 掉线都可能改变电平。返回值不代表实测电压。软件未提供多进程互锁，请勿并发控制。
+
+## Windows 自检实测
+
+v1.3.0 已在 WorkBuddy 5.5.3 和 TRAE CN 中通过聊天调用验证。WorkBuddy 首次信任后新建任务，发送“仅调用一次 CDRSA-AI-Check 的 cdrsa_health，返回 receipt 和 hardware_commands”。将回复中的 receipt 与安装目录对应自检子目录的 health.jsonl 最新一条记录核对。两者一致且 hardware_commands 为 0，表示本次 MCP 自检成功。该结果不验证串口、电源或短接控制。豆包网页版只接收本地自检摘要。
 
 ## 从源码构建
 
