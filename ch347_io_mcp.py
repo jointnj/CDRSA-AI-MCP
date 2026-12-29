@@ -204,7 +204,7 @@ def uart_send(channel: Channel, data_hex: str, response_ms: int = 500) -> dict:
         return {"bytes_written": written, "received": capture(port, response_ms, 4096)}
 
 
-async def desktop_stdio():
+async def desktop_stdio(instance=None):
     # Use one wrapper per Windows stdio handle. A second TextIOWrapper can
     # close stdout before the frozen Python launcher performs its final flush.
     import sys
@@ -213,7 +213,7 @@ async def desktop_stdio():
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     sys.stdout.reconfigure(encoding="utf-8")
     async with stdio_server(anyio.wrap_file(sys.stdin), anyio.wrap_file(sys.stdout)) as streams:
-        server = mcp._mcp_server
+        server = (instance if instance is not None else mcp)._mcp_server
         await server.run(*streams, server.create_initialization_options())
 
 

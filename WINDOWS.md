@@ -1,11 +1,11 @@
-# Windows 一键安装助手 · v1.2.0
+# Windows 一键安装助手 · v1.3.0
 
-[下载 Windows x64 安装程序](https://github.com/jointnj/CDRSA-AI-MCP/releases/download/v1.2.0/CDRSA-AI-Setup.exe) · [校验值与版本记录](https://github.com/jointnj/CDRSA-AI-MCP/releases/tag/v1.2.0)
+[下载 Windows x64 安装程序](https://github.com/jointnj/CDRSA-AI-MCP/releases/latest/download/CDRSA-AI-Setup.exe) · [校验值与版本记录](https://github.com/jointnj/CDRSA-AI-MCP/releases/latest)
 
 ## 三步接入
 
 1. 安装 CH347F 驱动，只接控制板，先隔离实际盘端负载。关闭正在使用板卡的客户端前，确认允许释放控制线。双击 CDRSA-AI-Setup.exe。程序已内置服务，无需安装 Python、Node 或管理员权限。发布文件未签名，请核对 SHA-256 及来源。
-2. 确认控制板。驱动必须报告同一序列号的一对 SERIAL-A、SERIAL-B，VID/PID 为 1A86/55DE。UART0 使用 A 口，UART1 使用 B 口。多板必须选择一块。默认两个 UART 工具。若需要全部七项，确认接线后勾选“启用电源和 ROM 短接控制”。该操作将选定板卡绑定到所安装的服务。
+2. 确认控制板。驱动必须报告同一序列号的一对 SERIAL-A、SERIAL-B，VID/PID 为 1A86/55DE。UART0 使用 A 口，UART1 使用 B 口。多板必须选择一块。默认提供连接自检和两个 UART 工具。若需要全部八项，确认接线后勾选“启用电源和 ROM 短接控制”。该操作将选定板卡绑定到所安装的服务。
 3. 勾选客户端，可用“查看路径”确认目标，点击“安装到所选客户端”后确认。重连客户端，查看工具列表。安装器不自动重启客户端，不调用硬件工具。首次使用可按客户端提示确认信任。同一时刻只允许一个客户端实际操作同一块控制板。
 
 ## 支持范围
@@ -23,13 +23,22 @@
 | Cursor / Gemini CLI | ~/.cursor/mcp.json 或 ~/.gemini/settings.json |
 | VS Code / Cline | VS Code 的 User/mcp.json 或插件的 cline_mcp_settings.json |
 | OpenCode | ~/.config/opencode/opencode.json |
-| 豆包桌面版 | 识别安装痕迹，导出本地连接器，不直接写客户端内部数据 |
+| 豆包桌面版 | 本地自检，可选择打开对话并预填请求 |
+
+### 在 TRAE 或 WorkBuddy 验证实际调用
+
+1. 无需连接控制板。勾选“只安装连接自检工具”，取消电源控制，选择客户端并安装。独立服务 CDRSA-AI-Check 仅提供 cdrsa_health，不会替换 CDRSA-AI。已有其他硬件服务仍会保留。
+2. 确保客户端已登录，按需重连 MCP，在新任务发送“仅调用 CDRSA-AI-Check 的 cdrsa_health 一次，只返回 receipt，不执行其他工具”。
+3. 在安装器点“调用回执”，核对最新时间及 12 位十六进制回执。客户端显示已连接只证明握手成功。若登录失效，先在客户端重新登录。移除时保持勾选自检模式。
+4. 每次自检在程序旁的 health.jsonl 追加 UTC 时间、版本、客户端自报名称、随机回执和该次调用的硬件命令数。回执用于核对本次调用，不能认证客户端身份。退出相关程序后可自行删除日志。
 
 ### 豆包
 
-勾选豆包后自动生成并打开本地连接器目录和服务目录。若该版本支持导入本地 stdio 配置，请选择生成的 mcp.json。若可选择可执行文件，直接选 CDRSA-AI.exe，参数留空。若已知该版本使用的真实 mcpServers 配置文件，可用“指定 MCP 文件”合并。
+单独勾选豆包，点击安装。安装器部署本机助手，启动一次隔离的 stdio 会话，检查工具列表并调用 cdrsa_health。无需连接板卡或粘贴 JSON。回执显示 CDRSA-local-check，证明本机服务可运行。
 
-[豆包开放平台](https://open.doubao.com/document) 的插件文档描述的是远程 MCP。仅有 URL 或云端插件入口的版本不能启动本地服务。程序不架设公网转发，也不会把文件生成视为豆包已经接入。导入后的条目需在豆包中自行移除。
+检测到已注册的豆包协议后，可以确认打开[新对话并预填请求](https://open.doubao.com/document/plugin-docs-center/build/mcp-server-development/plugin-development-spec/doubao-deep-link-and-direct-navigation)。请检查内容后自行发送。若客户端支持本地执行，确认后会由辅助程序再次自检，应核对新增的回执。仅支持聊天的版本无法执行该操作。打开对话、助手自检均不能证明豆包已注册或直接调用 MCP。
+
+[豆包开放平台插件](https://open.doubao.com/apps-plugin/docs/release/package-and-submit)采用远程服务。本程序不公开串口或电源接口，不创建远程服务，不写入豆包内部配置。退出自检后可手动移除 %LOCALAPPDATA%/CDRSA-AI/Doubao 下的辅助程序。
 
 ## 更新、移除与隐私
 

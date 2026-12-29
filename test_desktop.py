@@ -38,6 +38,8 @@ class Installer(unittest.TestCase):
         self.assertEqual(len(targets),16)
         apply([(p, None, v) for p,v in self.files.items()])
         for c in targets:
+            if c.mode == "connector":
+                continue
             with self.subTest(client=c.title):
                 apply([plan(c,self.exe)])
                 self.assertIsNone(plan(c,self.exe))

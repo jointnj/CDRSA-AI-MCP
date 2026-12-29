@@ -6,13 +6,13 @@ Local stdio MCP server for a CH347F dual-UART bench fixture. Supports serial cap
 
 ## Windows 图形安装程序
 
-[直接下载 CDRSA-AI-Setup.exe](https://github.com/jointnj/CDRSA-AI-MCP/releases/download/v1.2.0/CDRSA-AI-Setup.exe) · [安装说明与支持范围](WINDOWS.md)
+[直接下载 CDRSA-AI-Setup.exe](https://github.com/jointnj/CDRSA-AI-MCP/releases/latest/download/CDRSA-AI-Setup.exe) · [安装说明与支持范围](WINDOWS.md)
 
-自动配对 CH347F 双串口。勾选 WorkBuddy、TRAE 国内版、Kimi Code CLI、Qwen Code、Codex 等客户端即可配置。内置服务，无需 Python。豆包提供本地连接器文件，需要客户端支持并确认导入。请先断开盘端负载。安装器不改变控制线。
+自动配对 CH347F 双串口。勾选 WorkBuddy、TRAE 国内版、Kimi Code CLI、Qwen Code、Codex 等客户端即可配置。内置服务，无需 Python。可先勾选“只安装连接自检工具”，无需连接硬件。豆包支持本地自检和对话预填，尚未验证原生 MCP 注册。请先断开盘端负载。安装器不改变控制线。
 
 ## 命令行安装
 
-[九种客户端安装、配置合并与卸载指南](CLIENTS.md) · [下载 v1.2.0](https://github.com/jointnj/CDRSA-AI-MCP/archive/refs/tags/v1.2.0.zip)
+[九种客户端安装、配置合并与卸载指南](CLIENTS.md) · [下载稳定版源码 v1.2.0](https://github.com/jointnj/CDRSA-AI-MCP/archive/refs/tags/v1.2.0.zip)
 
 Run `install.cmd COM7` on Windows to generate local stdio profiles in `configs/` for TRAE, Codex, Claude Code, Claude Desktop, Cursor, VS Code / GitHub Copilot, Cline, Gemini CLI and OpenCode. Use only one client per board.
 

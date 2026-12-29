@@ -8,6 +8,20 @@ import ch347_io_mcp as service
 
 
 def start(directory):
+    if sys.argv[1:] == ["--local-health"]:
+        from local_health import run
+        run()
+        return
+    import health
+
+    if sys.argv[1:] == ["--check-only"]:
+        import anyio
+        from mcp.server.fastmcp import FastMCP
+        check = FastMCP("CDRSA-AI-Check")
+        health.register(check, directory)
+        anyio.run(service.desktop_stdio, check)
+        return
+    health.register(service.mcp, directory)
     binding = json.loads((directory / "board.json").read_text(encoding="utf-8"))
     selected = [b for b in detect(service.detected_boards()) if b.serial == binding["serial"]]
     if len(selected) != 1:

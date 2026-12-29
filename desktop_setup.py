@@ -12,7 +12,7 @@ import tomlkit
 
 from configure import unique, render, NAME
 
-VERSION = "1.2.0"
+from health_version import VERSION
 
 
 @dataclass(frozen=True)
@@ -36,7 +36,7 @@ def clients(home, roaming, local, which=shutil.which):
     for folder in ("Trae CN", "TRAE SOLO CN", "Trae", "TRAE SOLO"):
         add(folder, roaming / folder / "User/mcp.json", roaming / folder, app(folder))
     add("WorkBuddy", home / ".workbuddy/mcp.json", home / ".workbuddy", roaming / "WorkBuddy")
-    add("豆包 · 本地连接器", local / "CDRSA-AI/Doubao/mcp.json",
+    add("豆包 · 本地自检", local / "CDRSA-AI/Doubao" / VERSION / "CDRSA-AI.exe",
         roaming / "Doubao", local / "Doubao", home / "Doubao", mode="connector")
     add("通义 Qwen Code", home / ".qwen/settings.json", home / ".qwen", "qwen")
     add("Kimi Code CLI", home / ".kimi/mcp.json", home / ".kimi", "kimi")
@@ -78,11 +78,17 @@ def snapshot(path):
     return path.read_bytes() if path.exists() else None
 
 
-def plan(client, exe, remove=False, replace=False):
+def plan(client, exe, remove=False, replace=False, check=False):
     path = client.path
     raw = snapshot(path)
     toml = client.mode == "toml"
     key, entry = config(client, exe)
+    server_name = NAME + "-Check" if check else NAME
+    if check:
+        if client.mode == "oc":
+            entry["command"].append("--check-only")
+        else:
+            entry["args"] = ["--check-only"]
     text = raw.decode("utf-8-sig") if raw is not None else ("" if toml else "{}")
     try:
         if toml:
@@ -96,10 +102,10 @@ def plan(client, exe, remove=False, replace=False):
             (not toml and key not in doc and any(k in doc for k in ("mcpServers", "servers", "mcp")))):
         raise ValueError(f"{client.title} 配置结构不符")
     items = doc.get(key, {})
-    names = [k for k in items if k.casefold().replace("_", "-") == NAME.casefold()]
+    names = [k for k in items if k.casefold().replace("_", "-") == server_name.casefold()]
     if len(names) > 1:
         raise ValueError(f"{client.title} 有多个同名服务")
-    name = names[0] if names else NAME
+    name = names[0] if names else server_name
     if remove:
         if not names:
             return None
@@ -177,3 +183,8 @@ def apply(changes):
             raise RuntimeError("需检查回滚文件\n" + "\n".join(failed)) from err
         raise
     return backups
+
+
+def check_path(base, payload):
+    suffix = hashlib.sha256(payload.read_bytes()).hexdigest()[:12]
+    return base / VERSION / ("check-" + suffix) / "CDRSA-AI.exe"

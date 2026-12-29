@@ -1,12 +1,15 @@
 """CDRSA-AI Windows setup. GUI discovery and configuration never open UART."""
 import ctypes
+import json
+import subprocess
+from doubao_link import registered_scheme, chat_link
 import os
 from pathlib import Path
 import sys
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from serial.tools.list_ports import comports
-from desktop_setup import VERSION, clients, snapshot, plan, deployment, apply, Client
+from desktop_setup import check_path, VERSION, clients, snapshot, plan, deployment, apply, Client
 from fixture import detect
 
 NAVY, TEAL, BG, MUTED = "#102640", "#007969", "#f1f5f9", "#52677d"
@@ -31,6 +34,7 @@ class Setup:
         self.base = Path(os.environ["LOCALAPPDATA"]) / "CDRSA-AI"
         self.control = tk.BooleanVar()
         self.replace = tk.BooleanVar()
+        self.diagnostic = tk.BooleanVar()
         self.extra = []
         root.title("CDRSA-AI  ·  MCP 安装助手")
         root.configure(bg=BG)
@@ -43,6 +47,7 @@ class Setup:
         bar.pack(side="bottom", fill="x")
         button(bar, "安装到所选客户端", self.install, True).pack(side="right")
         button(bar, "移除配置", lambda: self.install(True)).pack(side="left")
+        button(bar, "调用回执", self.history).pack(side="left", padx=4)
         button(bar, "查看路径", self.paths).pack(side="left", padx=8)
         self.count = label(bar, "", color=MUTED)
         self.count.pack(side="right", padx=15)
@@ -66,6 +71,8 @@ class Setup:
         self.combo.pack(side="left", fill="x", expand=True, padx=14)
         self.combo.bind("<<ComboboxSelected>>", lambda e: self.control.set(False))
         self.check(device, "启用电源和 ROM 短接控制（默认仅 UART）", self.control).pack(anchor="w", pady=(6, 0))
+        self.check(device, "只安装连接自检工具（不使用串口，单独注册为 CDRSA-AI-Check）",
+                   self.diagnostic).pack(anchor="w")
         section = tk.Frame(body, bg="white", padx=15, pady=10)
         section.pack(fill="x", padx=18, pady=10)
         row = tk.Frame(section, bg="white")
@@ -76,7 +83,7 @@ class Setup:
         self.options = tk.Frame(section, bg="white")
         self.options.pack(fill="x", pady=6)
         self.check(section, "允许备份后替换已有的 CDRSA-AI 同名配置", self.replace).pack(anchor="w")
-        label(body, "豆包仅生成本地连接器文件，需在客户端确认接入。多个客户端请勿同时控制同一板卡。",
+        label(body, "豆包使用本地自检与对话预填，未注册云端 MCP。多个客户端请勿同时控制同一板卡。",
               9, MUTED, wraplength=650, justify="left").pack(anchor="w", padx=21, pady=(0, 4))
         self.scan()
         root.update_idletasks()
@@ -142,13 +149,62 @@ class Setup:
         except Exception as exc:
             messagebox.showerror("已停止", str(exc))
 
+    def history(self):
+        logs = []
+        for path in [*(self.base / VERSION).glob("*/health.jsonl"), self.base / "Doubao" / VERSION / "health.jsonl"]:
+            if path.is_symlink() or not path.is_file():
+                continue
+            for line in path.read_text(encoding="utf8").splitlines()[-12:]:
+                try:
+                    event = json.loads(line)
+                    logs.append(f"{event['time'][:19]} UTC  {event['client'][:32]}  {event['receipt']}")
+                except (TypeError, ValueError, KeyError):
+                    continue
+        messagebox.showinfo("近期调用 · 客户端自报名称", "\n".join(sorted(logs, reverse=True)[:12])
+                            or "暂无 cdrsa_health 调用回执。")
+
+    def doubao(self):
+        exe = self.base / "Doubao" / VERSION / "CDRSA-AI.exe"
+        data = PAYLOAD.read_bytes()
+        existing = snapshot(exe)
+        if existing is None:
+            apply([(exe, None, data)])
+        elif existing != data:
+            raise ValueError("豆包自检文件与安装包不符，已停止。")
+        test = subprocess.run([str(exe), "--local-health"], timeout=40, capture_output=True,
+                              creationflags=subprocess.CREATE_NO_WINDOW, encoding="utf8", errors="replace")
+        if test.returncode:
+            raise ValueError("豆包本地 MCP 自检失败，未启动对话。")
+        event = json.loads(test.stdout)
+        if event["hardware_commands"] != 0 or event["version"] != VERSION:
+            raise ValueError("自检结果不符。")
+        scheme = registered_scheme()
+        info = "本机自检通过，回执 " + event["receipt"] + "。此结果仅证明本地服务可用。"
+        if not scheme:
+            messagebox.showinfo("未检测到豆包链接协议", info)
+        elif messagebox.askyesno("打开豆包自检对话", info +
+                "\n\n是否打开豆包并预填本地自检请求？请确认发送。客户端需支持本地执行。不会自动发送或注册远程服务。"):
+            os.startfile(chat_link(scheme))
+
     def run(self, remove):
         targets = self.selected()
         if not targets:
             raise ValueError("请先勾选智能体。")
         files = {}
+        if self.diagnostic.get() and self.control.get():
+            raise ValueError("连接自检模式不能启用电源控制。")
+        connector = any(c.mode == "connector" for c in targets)
+        targets = [c for c in targets if c.mode != "connector"]
+        if connector and remove:
+            raise ValueError("豆包没有注册 MCP 条目。请取消勾选豆包。")
+        if not targets:
+            self.doubao()
+            return
         if remove:
             exe = self.base / VERSION / "placeholder/CDRSA-AI.exe"
+        elif self.diagnostic.get():
+            exe = check_path(self.base, PAYLOAD)
+            files = {exe: PAYLOAD.read_bytes()}
         else:
             index = self.combo.current()
             if index < 0 or self.boards[index] not in detect(comports()):
@@ -164,12 +220,12 @@ class Setup:
                 raise ValueError(f"安装副本与预期不符，请检查 {path}")
         pending = []
         for client in targets:
-            change = plan(client, exe, remove, self.replace.get())
+            change = plan(client, exe, remove, self.replace.get(), self.diagnostic.get())
             if change:
                 changes.append(change)
                 pending.append(client.title)
         warning = "仅移除本安装器管理的配置，保留服务文件和备份。" if remove else (
-            f"UART0 {board.a}   UART1 {board.b}   板卡尾号 {board.serial[-4:]}\n" +
+            "仅连接自检，工具名 cdrsa_health" if self.diagnostic.get() else f"UART0 {board.a}   UART1 {board.b}   板卡尾号 {board.serial[-4:]}\n" +
             ("启用真实电源与短接控制" if self.control.get() else "仅 UART 收发"))
         if changes and not messagebox.askokcancel("确认配置", warning + "\n\n" +
                 "、".join(pending) + "\n\n写入前自动备份。请先结束正在进行的硬件任务，避免客户端重载导致断电。"):
@@ -178,13 +234,11 @@ class Setup:
         info = f"变更 {len(pending)} 项配置，已备份 {len(backups)} 个文件。\n备份位于配置文件旁。"
         if not remove:
             info += "\n请在安全时重新连接客户端，先查看工具列表。"
-            if any(c.mode == "connector" for c in targets):
-                info += ("\n\n豆包尚未注册。若版本支持导入本地 MCP，请选择 Doubao 文件夹的 mcp.json。"
-                         "\n若支持选择本地命令，请选择服务文件夹内的 CDRSA-AI.exe，参数留空。"
-                         "\n仅提供远程 URL 时不可使用。")
-                os.startfile(self.base / "Doubao")
-                os.startfile(exe.parent)
+            if self.diagnostic.get():
+                info += "\n请让智能体调用 CDRSA-AI-Check 的 cdrsa_health，再通过「调用回执」核对。"
         messagebox.showinfo("配置完成", info)
+        if connector:
+            self.doubao()
 
 
 if __name__ == "__main__":
