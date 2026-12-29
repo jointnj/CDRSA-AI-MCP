@@ -4,13 +4,19 @@ Local stdio MCP server for a CH347F dual-UART bench fixture. Supports serial cap
 
 用于 TRAE、Codex 等 MCP 客户端的本地硬件助手。提供两路 UART 和两路控制输出。项目不包含 SSD 固件、Loader、磁盘镜像或客户数据。
 
+## 多智能体安装
+
+[九种客户端安装、配置合并与卸载指南](CLIENTS.md) · [下载 v1.1.0](https://github.com/jointnj/CDRSA-AI-MCP/archive/refs/tags/v1.1.0.zip)
+
+Run `install.cmd COM7` on Windows to generate local stdio profiles in `configs/` for TRAE, Codex, Claude Code, Claude Desktop, Cursor, VS Code / GitHub Copilot, Cline, Gemini CLI and OpenCode. Use only one client per board.
+
 ## Windows 快速安装
 
 1. 安装 Python 3.11 和 CH347F 驱动。先断开负载，只接控制板 USB。确认系统能枚举同一块板的两个串口，设备 VID/PID 为 `1A86:55DE`。
-2. 下载并解压仓库，在目录中运行 `install.cmd COM7`，把 COM7 换成本机 UART0。双击默认 COM7。安装器联网安装依赖，在当前目录生成 `trae-mcp.json`，不会启动硬件控制。
+2. 下载并解压仓库，在目录中运行 `install.cmd COM7`，把 COM7 换成本机 UART0。双击默认 COM7。安装器联网安装依赖，在 `configs/` 生成各客户端配置，同时保留 `trae-mcp.json`，不会启动硬件控制。
 3. 运行下方枚举命令，在本机确认 UART0、UART1 和 USB 序列号。不要仅按端口编号猜测接线。
 4. 只用串口可跳过白名单。若要启用控制功能，复制 `hardware.example.json` 为 `hardware.local.json`，将内容写为 JSON 字符串数组，例如 `["YOUR_BOARD_SERIAL"]`。使用本机实际 USB 序列号，保留前导零。不要提交此文件。
-5. 在 [TRAE MCP 管理](https://docs.trae.cn/ide_add-mcp-servers) 中手动添加，粘贴生成的 JSON。已有配置时仅合并 `mcpServers` 下的 `CDRSA-AI`。同一块板只交给一个客户端。修改白名单后需在允许释放输出时重启服务。
+5. 其他客户端请按[安装指南](CLIENTS.md)选择对应配置。TRAE 用户在 [TRAE MCP 管理](https://docs.trae.cn/ide_add-mcp-servers) 中手动添加，粘贴生成的 JSON。已有配置时仅合并 `mcpServers` 下的 `CDRSA-AI`。同一块板只交给一个客户端。修改白名单后需在允许释放输出时重启服务。
 
 ```powershell
 .\.venv\Scripts\python.exe -m serial.tools.list_ports -v

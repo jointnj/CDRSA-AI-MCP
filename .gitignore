@@ -9,3 +9,5 @@ trae-mcp.json
 *.bin
 *.pcap*
 *.dd
+configs/
+*.cdrsa-*.bak

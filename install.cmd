@@ -10,7 +10,7 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 ".venv\Scripts\python.exe" -B configure.py %*
 if errorlevel 1 goto fail
-echo Ready. Copy the contents of trae-mcp.json into TRAE.
+echo Ready. See configs for client profiles and CLIENTS.md for instructions.
 pause
 exit /b 0
 :fail
