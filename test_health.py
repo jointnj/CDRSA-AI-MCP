@@ -40,13 +40,22 @@ class HealthTest(TestCase):
 
     def test_link(self):
         for scheme in ("doubao","doubaowork"):
-            url = urlsplit(chat_link(scheme))
+            url = urlsplit(chat_link(scheme, "123456abcdef"))
             self.assertEqual(url.netloc+url.path,"flow/chat/chat_page")
             args = parse_qs(url.query)
             self.assertEqual(set(args),{"input_text","open_new_conversation"})
-            self.assertIn("--local-health",args["input_text"][0])
+            message = args["input_text"][0]
+            self.assertIn("123456abcdef", message)
+            self.assertIn("hardware_commands=0", message)
+            self.assertNotIn("PowerShell", message)
+            self.assertNotIn("LOCALAPPDATA", message)
         with self.assertRaises(ValueError):
-            chat_link("https")
+            chat_link("https", "123456abcdef")
+
+    def test_invalid_receipt(self):
+        for value in (None, "", "123456abcdef&auto_send_text=x", "123456abcdef\n"):
+            with self.assertRaises(ValueError):
+                chat_link("doubao", value)
 
     def test_independent_configs(self):
         with TemporaryDirectory() as tmp, patch.dict("os.environ", {"CODEX_HOME":tmp}):

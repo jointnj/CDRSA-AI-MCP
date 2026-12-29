@@ -183,8 +183,8 @@ class Setup:
         if not scheme:
             messagebox.showinfo("未检测到豆包链接协议", info)
         elif messagebox.askyesno("打开豆包自检对话", info +
-                "\n\n是否打开豆包并预填本地自检请求？请确认发送。客户端需支持本地执行。不会自动发送或注册远程服务。"):
-            os.startfile(chat_link(scheme))
+                "\n\n是否把版本、回执和硬件命令数预填到豆包新对话？不会自动发送，也不会注册远程服务。"):
+            os.startfile(chat_link(scheme, event["receipt"]))
 
     def run(self, remove):
         targets = self.selected()
