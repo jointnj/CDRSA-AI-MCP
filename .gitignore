@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+hardware.local.json
+trae-mcp.json
+.env*
+*.log
+*.zip
+*.bin
+*.pcap*
+*.dd
